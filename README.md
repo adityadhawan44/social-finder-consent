@@ -18,6 +18,19 @@ npm start
 
 Then open [http://localhost:3000](http://localhost:3000).
 
+## Deploy on Render
+
+This repo is ready for Render as a web service.
+
+1. Connect the GitHub repository `adityadhawan44/social-finder-consent` to Render.
+2. Choose the included `render.yaml` blueprint or create a new Web Service from the repo.
+3. Render will run:
+   - Build command: `npm install`
+   - Start command: `npm start`
+4. Health check path: `/api/health`
+
+No environment variables are required for this MVP.
+
 ## Demo flow
 
 1. Enter requester details and send an OTP.
