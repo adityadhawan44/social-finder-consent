@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Social Finder via Consent</title>
+  <meta
+    name="description"
+    content="A consent-first MVP for secure social profile sharing through phone-number ownership verification."
+  >
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <span class="brand-mark">SF</span>
+        <span class="brand-text">
+          <strong>Social Finder</strong>
+          <span>via Consent</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+        Menu
+      </button>
+
+      <nav id="primary-nav" class="nav-links">
+        <a href="#product">Product</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#mvp">MVP</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#app" class="nav-pill">Live Demo</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section id="landing-view" class="landing-view">
+        <section class="hero section-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Consent-driven social discovery</p>
+            <h1>Turn phone-based lookup into an explicit permission flow.</h1>
+            <p class="lead">
+              This MVP combines a product site, a requester dashboard, and a secure consent portal.
+              No scraping. No reverse lookup hacks. Just verified requests, short-lived tokens, and
+              user-controlled profile sharing.
+            </p>
+            <div class="cta-row">
+              <a class="button button-primary" href="#app">Try the MVP</a>
+              <a class="button button-secondary" href="#product">See the concept</a>
+            </div>
+            <div class="chip-row">
+              <span>Requester OTP</span>
+              <span>Target OTP</span>
+              <span>Consent audit trail</span>
+              <span>Dashboard status tracking</span>
+            </div>
+          </div>
+
+          <div class="hero-card">
+            <div class="hero-card-top">
+              <span class="status-pill">MVP Demo</span>
+              <span class="inline-note">Node backend + persistent store</span>
+            </div>
+            <h2>What the live build already does</h2>
+            <ul class="stack-list">
+              <li>Creates OTP sessions for the requester</li>
+              <li>Issues consent links with target verification</li>
+              <li>Captures approved social handles and updates statuses</li>
+              <li>Displays a real request dashboard with generated consent URLs</li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="product" class="section">
+          <div class="section-header">
+            <p class="eyebrow">Product thesis</p>
+            <h2>Privacy-first identity linking for trusted introductions</h2>
+          </div>
+          <div class="card-grid two-up">
+            <article class="content-card">
+              <h3>Problem</h3>
+              <p>
+                People want a reliable way to connect a phone number with real public social profiles,
+                but existing approaches are either inaccurate, against platform rules, or hostile to privacy.
+              </p>
+            </article>
+            <article class="content-card accent-card">
+              <h3>Answer</h3>
+              <p>
+                Ask first. Verify both sides. Share only the selected accounts. The result feels more like a
+                secure introduction flow than a surveillance product.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section id="workflow" class="section">
+          <div class="section-header">
+            <p class="eyebrow">User workflow</p>
+            <h2>Requester and consenter flows in one product</h2>
+          </div>
+          <div class="card-grid three-up">
+            <article class="content-card">
+              <h3>1. Requester verifies</h3>
+              <p>OTP verification makes the requesting side accountable before any invite is sent.</p>
+            </article>
+            <article class="content-card">
+              <h3>2. Target reviews</h3>
+              <p>A tokenized link opens a dedicated consent portal with optional phone possession proof.</p>
+            </article>
+            <article class="content-card">
+              <h3>3. Profiles are chosen</h3>
+              <p>The owner can share Instagram, X, LinkedIn, WhatsApp, Facebook, or nothing at all.</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="mvp" class="section">
+          <div class="section-header">
+            <p class="eyebrow">Interactive MVP</p>
+            <h2>Try the request flow right on the page</h2>
+          </div>
+
+          <div id="app" class="app-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Step 1</p>
+                  <h3>Create requester session</h3>
+                </div>
+                <span class="panel-badge">Live API</span>
+              </div>
+
+              <form id="otp-form" class="stack-form">
+                <label>
+                  Requester name
+                  <input name="requesterName" type="text" placeholder="Alice Kapoor" required>
+                </label>
+                <label>
+                  Requester phone
+                  <input name="requesterPhone" type="tel" placeholder="+91 98765 43210" required>
+                </label>
+                <button class="button button-primary" type="submit">Send OTP</button>
+              </form>
+
+              <div id="otp-result" class="result-box hidden"></div>
+
+              <form id="verify-form" class="stack-form hidden">
+                <label>
+                  Enter requester OTP
+                  <input name="code" type="text" placeholder="6-digit code" required>
+                </label>
+                <button class="button button-secondary" type="submit">Verify requester</button>
+              </form>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Step 2</p>
+                  <h3>Send consent request</h3>
+                </div>
+                <span id="verification-pill" class="panel-badge muted">Awaiting verification</span>
+              </div>
+
+              <form id="request-form" class="stack-form hidden">
+                <label>
+                  Target phone number
+                  <input name="targetPhone" type="tel" placeholder="+1 415 555 1234" required>
+                </label>
+                <label>
+                  Context message
+                  <textarea name="context" rows="4" placeholder="Business networking request"></textarea>
+                </label>
+                <fieldset>
+                  <legend>Preferred channels</legend>
+                  <div class="check-grid">
+                    <label><input type="checkbox" name="channels" value="sms" checked> SMS</label>
+                    <label><input type="checkbox" name="channels" value="whatsapp"> WhatsApp</label>
+                    <label><input type="checkbox" name="channels" value="email"> Email</label>
+                  </div>
+                </fieldset>
+                <button class="button button-primary" type="submit">Create request</button>
+              </form>
+
+              <div id="request-result" class="result-box hidden"></div>
+            </article>
+          </div>
+
+          <div class="dashboard-wrap">
+            <div class="section-header compact">
+              <div>
+                <p class="eyebrow">Step 3</p>
+                <h2>Requester dashboard</h2>
+              </div>
+              <button id="refresh-dashboard" class="button button-secondary" type="button">Refresh</button>
+            </div>
+            <div id="dashboard" class="dashboard-list"></div>
+          </div>
+        </section>
+
+        <section id="roadmap" class="section">
+          <div class="section-header">
+            <p class="eyebrow">Roadmap</p>
+            <h2>What comes after this MVP</h2>
+          </div>
+          <div class="card-grid four-up">
+            <article class="content-card">
+              <h3>Phase 1</h3>
+              <p>Production auth, Twilio or Meta messaging, and better event logging.</p>
+            </article>
+            <article class="content-card">
+              <h3>Phase 2</h3>
+              <p>OAuth profile linking, user accounts, analytics, and admin abuse tooling.</p>
+            </article>
+            <article class="content-card">
+              <h3>Phase 3</h3>
+              <p>Regional compliance controls, retention policies, and enterprise APIs.</p>
+            </article>
+            <article class="content-card">
+              <h3>Phase 4</h3>
+              <p>Trust badges, mutual-consent graphs, and legal reporting workflows.</p>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <section id="consent-view" class="consent-view hidden">
+        <div class="section-header">
+          <p class="eyebrow">Consent portal</p>
+          <h2>Review and choose what to share</h2>
+        </div>
+
+        <div class="consent-layout">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Target step 1</p>
+                <h3>Verify number ownership</h3>
+              </div>
+              <span class="panel-badge">Secure link</span>
+            </div>
+            <div id="consent-summary" class="summary-box"></div>
+            <button id="send-target-otp" class="button button-primary" type="button">Send target OTP</button>
+            <div id="target-otp-result" class="result-box hidden"></div>
+            <form id="target-verify-form" class="stack-form hidden">
+              <label>
+                Enter target OTP
+                <input name="code" type="text" placeholder="6-digit code" required>
+              </label>
+              <button class="button button-secondary" type="submit">Verify target</button>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Target step 2</p>
+                <h3>Approve or decline the request</h3>
+              </div>
+              <span id="target-status-pill" class="panel-badge muted">Verification required</span>
+            </div>
+
+            <form id="consent-form" class="stack-form hidden">
+              <label>
+                Your display name
+                <input name="targetName" type="text" placeholder="Bob Mehra">
+              </label>
+
+              <div class="consent-profiles">
+                <label>Instagram <input name="instagram" type="text" placeholder="@yourhandle"></label>
+                <label>X <input name="x" type="text" placeholder="@yourhandle"></label>
+                <label>LinkedIn <input name="linkedin" type="text" placeholder="linkedin.com/in/you"></label>
+                <label>WhatsApp <input name="whatsapp" type="text" placeholder="+91 98765 43210"></label>
+                <label>Facebook <input name="facebook" type="text" placeholder="facebook.com/you"></label>
+              </div>
+
+              <div class="cta-row">
+                <button class="button button-primary" type="submit" data-decision="approve">Approve & Share</button>
+                <button class="button button-secondary" type="button" id="decline-button">Decline</button>
+              </div>
+            </form>
+
+            <div id="decision-result" class="result-box hidden"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
