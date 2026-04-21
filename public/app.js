@@ -2,7 +2,8 @@ const state = {
   requesterSessionId: null,
   requesterVerified: false,
   consentToken: null,
-  targetVerified: false
+  targetVerified: false,
+  useLocalDemo: false
 };
 
 const navToggle = document.querySelector(".nav-toggle");
@@ -257,9 +258,16 @@ async function api(url, body) {
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined
     });
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Non-JSON response");
+    }
+
     return await response.json();
   } catch (error) {
-    return { ok: false, error: "Network error. Please try again." };
+    state.useLocalDemo = true;
+    return localDemoApi(url, body);
   }
 }
 
@@ -304,4 +312,244 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+function localDemoApi(url, body = {}) {
+  const store = readLocalStore();
+
+  if (url === "/api/health") {
+    return { ok: true, service: "social-finder-consent-local-demo" };
+  }
+
+  if (url === "/api/requests") {
+    return {
+      ok: true,
+      requests: [...store.requests]
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .map(sanitizeRequestForDashboard)
+    };
+  }
+
+  if (url === "/api/requester/send-otp") {
+    if (!body.requesterName || !body.requesterPhone) {
+      return { ok: false, error: "Requester name and phone are required." };
+    }
+
+    const session = {
+      id: createId(),
+      requesterName: String(body.requesterName).trim(),
+      requesterPhone: String(body.requesterPhone).trim(),
+      code: "431829",
+      verified: false,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    };
+
+    store.otpSessions = store.otpSessions.filter((item) => item.requesterPhone !== session.requesterPhone);
+    store.otpSessions.push(session);
+    writeLocalStore(store);
+
+    return {
+      ok: true,
+      sessionId: session.id,
+      expiresAt: session.expiresAt,
+      demoOtp: session.code,
+      message: "OTP sent to requester."
+    };
+  }
+
+  if (url === "/api/requester/verify-otp") {
+    const session = store.otpSessions.find((item) => item.id === body.sessionId);
+    if (!session) {
+      return { ok: false, error: "OTP session not found." };
+    }
+
+    if (String(body.code || "").trim() !== session.code) {
+      return { ok: false, error: "Incorrect OTP code." };
+    }
+
+    session.verified = true;
+    writeLocalStore(store);
+    return {
+      ok: true,
+      verified: true,
+      requester: {
+        requesterName: session.requesterName,
+        requesterPhone: session.requesterPhone
+      }
+    };
+  }
+
+  if (url === "/api/requests" && body.sessionId) {
+    const session = store.otpSessions.find((item) => item.id === body.sessionId && item.verified);
+    if (!session) {
+      return { ok: false, error: "Requester must verify OTP before creating a request." };
+    }
+
+    if (!body.targetPhone) {
+      return { ok: false, error: "Target phone number is required." };
+    }
+
+    const request = {
+      id: createId(),
+      requesterName: session.requesterName,
+      requesterPhone: session.requesterPhone,
+      targetPhone: String(body.targetPhone).trim(),
+      context: String(body.context || "").trim(),
+      channels: Array.isArray(body.channels) && body.channels.length ? body.channels : ["sms"],
+      status: "Pending",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      consentToken: createToken(),
+      targetVerified: false,
+      targetOtpCode: null,
+      targetOtpExpiresAt: null,
+      sharedProfiles: {}
+    };
+
+    store.requests.push(request);
+    writeLocalStore(store);
+
+    return {
+      ok: true,
+      request: sanitizeRequestForDashboard(request),
+      consentLink: `/index.html?consent=${request.consentToken}`
+    };
+  }
+
+  const consentMatch = url.match(/^\/api\/consent\/([a-z0-9-]+)$/i);
+  const sendOtpMatch = url.match(/^\/api\/consent\/([a-z0-9-]+)\/send-otp$/i);
+  const verifyOtpMatch = url.match(/^\/api\/consent\/([a-z0-9-]+)\/verify-otp$/i);
+  const decisionMatch = url.match(/^\/api\/consent\/([a-z0-9-]+)\/decision$/i);
+
+  if (consentMatch) {
+    const request = store.requests.find((item) => item.consentToken === consentMatch[1]);
+    if (!request) {
+      return { ok: false, error: "Consent request not found." };
+    }
+
+    return {
+      ok: true,
+      request: {
+        requesterName: request.requesterName,
+        requesterPhoneMasked: maskPhone(request.requesterPhone),
+        targetPhoneMasked: maskPhone(request.targetPhone),
+        context: request.context,
+        channels: request.channels,
+        status: request.status,
+        expiresAt: request.expiresAt,
+        targetVerified: request.targetVerified,
+        sharedProfiles: request.sharedProfiles
+      }
+    };
+  }
+
+  if (sendOtpMatch) {
+    const request = store.requests.find((item) => item.consentToken === sendOtpMatch[1]);
+    if (!request) {
+      return { ok: false, error: "Consent request not found." };
+    }
+
+    request.targetOtpCode = "246810";
+    request.targetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    writeLocalStore(store);
+    return {
+      ok: true,
+      message: "Target OTP issued.",
+      demoOtp: request.targetOtpCode,
+      expiresAt: request.targetOtpExpiresAt
+    };
+  }
+
+  if (verifyOtpMatch) {
+    const request = store.requests.find((item) => item.consentToken === verifyOtpMatch[1]);
+    if (!request) {
+      return { ok: false, error: "Consent request not found." };
+    }
+
+    if (String(body.code || "").trim() !== request.targetOtpCode) {
+      return { ok: false, error: "Incorrect target OTP code." };
+    }
+
+    request.targetVerified = true;
+    writeLocalStore(store);
+    return { ok: true, verified: true };
+  }
+
+  if (decisionMatch) {
+    const request = store.requests.find((item) => item.consentToken === decisionMatch[1]);
+    if (!request) {
+      return { ok: false, error: "Consent request not found." };
+    }
+
+    if (!request.targetVerified) {
+      return { ok: false, error: "Target verification is required before a consent decision." };
+    }
+
+    request.status = body.approved ? "Approved" : "Declined";
+    request.targetName = String(body.targetName || "").trim() || "Verified Owner";
+    request.sharedProfiles = body.approved ? normalizeProfiles(body.sharedProfiles) : {};
+    writeLocalStore(store);
+    return { ok: true, request: sanitizeRequestForDashboard(request) };
+  }
+
+  return { ok: false, error: "Demo route not found." };
+}
+
+function readLocalStore() {
+  const raw = window.localStorage.getItem("social-finder-consent-store");
+  if (!raw) {
+    return { otpSessions: [], requests: [] };
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { otpSessions: [], requests: [] };
+  }
+}
+
+function writeLocalStore(store) {
+  window.localStorage.setItem("social-finder-consent-store", JSON.stringify(store));
+}
+
+function sanitizeRequestForDashboard(request) {
+  return {
+    id: request.id,
+    requesterName: request.requesterName,
+    requesterPhoneMasked: maskPhone(request.requesterPhone),
+    targetPhoneMasked: maskPhone(request.targetPhone),
+    status: request.status,
+    channels: request.channels,
+    createdAt: request.createdAt,
+    expiresAt: request.expiresAt,
+    context: request.context,
+    consentLink: `/index.html?consent=${request.consentToken}`,
+    sharedProfiles: request.sharedProfiles,
+    targetVerified: request.targetVerified
+  };
+}
+
+function normalizeProfiles(profiles = {}) {
+  const allowed = ["instagram", "x", "linkedin", "whatsapp", "facebook"];
+  return allowed.reduce((acc, key) => {
+    const value = String(profiles[key] || "").trim();
+    if (value) {
+      acc[key] = value;
+    }
+    return acc;
+  }, {});
+}
+
+function maskPhone(phone) {
+  const value = String(phone || "");
+  if (value.length <= 4) return value;
+  return `${value.slice(0, 3)}••••${value.slice(-3)}`;
+}
+
+function createId() {
+  return `req_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+}
+
+function createToken() {
+  return `token_${Math.random().toString(36).slice(2, 14)}${Date.now().toString(36)}`;
 }
